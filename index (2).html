@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tap Timer</title>
+<style>
+  :root {
+    --bg: #0d1410;
+    --green: #2fd96b;
+    --green-deep: #1ca84e;
+    --green-glow: rgba(47, 217, 107, 0.35);
+    --red: #f04a4a;
+    --red-deep: #c02f2f;
+    --red-glow: rgba(240, 74, 74, 0.35);
+    --text: #e8f5ec;
+    --muted: #6f8a79;
+    --line: #1f2d24;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: var(--bg);
+    background-image: radial-gradient(ellipse 80% 60% at 50% -10%, rgba(47,217,107,0.07), transparent);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2.2rem;
+    padding: 5rem 1rem 2rem;
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.2rem;
+    z-index: 5;
+  }
+
+  .share-btn {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    padding: 0.55rem 1.4rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .share-btn:hover {
+    color: var(--text);
+    border-color: var(--muted);
+  }
+
+  /* ---------- Toggle slider ---------- */
+  .toggle-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    user-select: none;
+  }
+
+  .switch {
+    position: relative;
+    width: 52px;
+    height: 28px;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    cursor: pointer;
+    z-index: 2;
+    margin: 0;
+  }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #1a2620;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    background: var(--muted);
+    border-radius: 50%;
+    transition: transform 0.25s ease, background 0.25s;
+  }
+
+  .switch input:checked + .slider {
+    background: var(--green-deep);
+    border-color: var(--green);
+  }
+
+  .switch input:checked + .slider::before {
+    transform: translateX(24px);
+    background: #06210f;
+  }
+
+  .switch input:focus-visible + .slider {
+    outline: 2px solid var(--green);
+    outline-offset: 3px;
+  }
+
+  /* ---------- Timer ---------- */
+  .display {
+    font-variant-numeric: tabular-nums;
+    font-family: "Consolas", "SF Mono", "Menlo", monospace;
+    font-size: clamp(3rem, 12vw, 5.5rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--text);
+    transition: color 0.3s, text-shadow 0.3s;
+  }
+
+  .display.running {
+    color: var(--green);
+    text-shadow: 0 0 30px var(--green-glow);
+  }
+
+  .status {
+    font-size: 0.95rem;
+    color: var(--muted);
+    min-height: 1.4em;
+    text-align: center;
+  }
+
+  /* visibility:hidden keeps the layout space, so the Tap button never moves */
+  .invisible { visibility: hidden; }
+
+  /* ---------- Tap button ---------- */
+  .tap-btn {
+    width: clamp(170px, 45vw, 220px);
+    height: clamp(170px, 45vw, 220px);
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    background: radial-gradient(circle at 35% 30%, var(--green), var(--green-deep));
+    color: #06210f;
+    font-size: 1.3rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    box-shadow:
+      0 0 0 6px rgba(47,217,107,0.12),
+      0 0 50px var(--green-glow),
+      inset 0 -8px 18px rgba(0,0,0,0.25);
+    transition: transform 0.12s ease, box-shadow 0.3s ease, background 0.3s ease;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .tap-btn:active { transform: scale(0.94); }
+
+  .tap-btn.running {
+    background: radial-gradient(circle at 35% 30%, var(--red), var(--red-deep));
+    color: #2b0606;
+    box-shadow:
+      0 0 0 6px rgba(240,74,74,0.12),
+      0 0 50px var(--red-glow),
+      inset 0 -8px 18px rgba(0,0,0,0.25);
+    animation: pulse-red 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 0 6px rgba(240,74,74,0.12), 0 0 40px var(--red-glow), inset 0 -8px 18px rgba(0,0,0,0.25); }
+    50%      { box-shadow: 0 0 0 14px rgba(240,74,74,0.06), 0 0 70px var(--red-glow), inset 0 -8px 18px rgba(0,0,0,0.25); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tap-btn.running { animation: none; }
+  }
+
+  /* ---------- Reset ---------- */
+  .reset-btn {
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    padding: 0.7rem 2.2rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: color 0.2s, border-color 0.2s;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .reset-btn:hover {
+    color: var(--text);
+    border-color: var(--muted);
+  }
+
+  .tap-btn:focus-visible,
+  .reset-btn:focus-visible,
+  .share-btn:focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 4px;
+  }
+
+  footer {
+    font-size: 0.75rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #16241b;
+    border: 1px solid var(--green-deep);
+    color: var(--text);
+    padding: 0.8rem 1.4rem;
+    border-radius: 12px;
+    font-size: 0.9rem;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    z-index: 10;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <button class="share-btn" id="shareBtn">Share</button>
+
+    <label class="toggle-wrap">
+      <span id="toggleLabel">Timer On</span>
+      <span class="switch">
+        <input type="checkbox" id="timerSwitch" checked aria-label="Show or hide timer">
+        <span class="slider"></span>
+      </span>
+    </label>
+  </div>
+
+  <div class="display" id="display">0.000<span style="font-size:0.4em">s</span></div>
+  <div class="status" id="status">Tap the button to start</div>
+
+  <button class="tap-btn" id="tapBtn" aria-label="Start or stop the timer">Tap</button>
+
+  <button class="reset-btn" id="resetBtn">Reset</button>
+
+  <footer>tap once to start &middot; tap again to stop</footer>
+
+  <div class="toast" id="toast">Link copied — share it with your friends! 🎉</div>
+
+<script>
+  const display = document.getElementById('display');
+  const status = document.getElementById('status');
+  const tapBtn = document.getElementById('tapBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const timerSwitch = document.getElementById('timerSwitch');
+  const toggleLabel = document.getElementById('toggleLabel');
+  const shareBtn = document.getElementById('shareBtn');
+  const toast = document.getElementById('toast');
+
+  let startTime = null;
+  let rafId = null;
+  let running = false;
+  let toastTimeout = null;
+
+  function format(ms) {
+    return (ms / 1000).toFixed(3) + '<span style="font-size:0.4em">s</span>';
+  }
+
+  // Timer is hidden only while running AND switch is off.
+  // Result always shows when stopped.
+  // visibility (not display) is used so the Tap button never shifts.
+  function applyVisibility() {
+    const hide = !timerSwitch.checked && running;
+    display.classList.toggle('invisible', hide);
+    status.classList.toggle('invisible', hide);
+  }
+
+  function tick() {
+    display.innerHTML = format(performance.now() - startTime);
+    rafId = requestAnimationFrame(tick);
+  }
+
+  tapBtn.addEventListener('click', () => {
+    if (!running) {
+      running = true;
+      startTime = performance.now();
+      display.classList.add('running');
+      tapBtn.classList.add('running');
+      tapBtn.textContent = 'Stop';
+      status.textContent = 'Timer running… tap again to stop';
+      applyVisibility();
+      rafId = requestAnimationFrame(tick);
+    } else {
+      running = false;
+      cancelAnimationFrame(rafId);
+      const elapsed = performance.now() - startTime;
+      display.innerHTML = format(elapsed);
+      display.classList.remove('running');
+      tapBtn.classList.remove('running');
+      tapBtn.textContent = 'Tap';
+      status.textContent = 'You stopped at ' + (elapsed / 1000).toFixed(3) + ' seconds';
+      applyVisibility(); // reveals the result
+    }
+  });
+
+  resetBtn.addEventListener('click', () => {
+    running = false;
+    cancelAnimationFrame(rafId);
+    startTime = null;
+    display.innerHTML = format(0);
+    display.classList.remove('running');
+    tapBtn.classList.remove('running');
+    tapBtn.textContent = 'Tap';
+    status.textContent = 'Tap the button to start';
+    applyVisibility();
+  });
+
+  timerSwitch.addEventListener('change', () => {
+    toggleLabel.textContent = timerSwitch.checked ? 'Timer On' : 'Timer Off';
+    applyVisibility();
+  });
+
+  shareBtn.addEventListener('click', async () => {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    toast.classList.add('show');
+    clearTimeout(toastTimeout);
+    toastTimeout = setTimeout(() => toast.classList.remove('show'), 2500);
+  });
+</script>
+
+</body>
+</html>
